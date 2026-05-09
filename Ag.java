@@ -1,0 +1,84 @@
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Random;
+
+public class Ag {
+    private Random gerador = new Random();
+
+    public Individuo executar(Factory factory, int n, int elite, int qtdGeracoes) {
+        List<Individuo> popIni = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            popIni.add(factory.getInstance());
+        }
+
+        for (int g = 0; g < qtdGeracoes; g++) {
+            List<Individuo> filhos = new ArrayList<>();
+            List<Individuo> auxList = new ArrayList<>(popIni);
+            Collections.shuffle(auxList); 
+
+            for (int i = 0; i < auxList.size() - 1; i += 2) {
+                Individuo pai1 = auxList.get(i);
+                Individuo pai2 = auxList.get(i + 1);
+                filhos.addAll(pai1.recombinar(pai2));
+            }
+
+            List<Individuo> mutantes = new ArrayList<>();
+            for (Individuo ind : popIni) {
+                mutantes.add(ind.mutar());
+            }
+
+            List<Individuo> join = new ArrayList<>();
+            join.addAll(popIni);
+            join.addAll(filhos);
+            join.addAll(mutantes);
+
+            join.sort(Comparator.comparingDouble(Individuo::getAvaliacao));
+
+            List<Individuo> novaPop = new ArrayList<>();
+
+            for (int i = 0; i < elite; i++) {
+                novaPop.add(join.get(i));
+            }
+
+            List<Individuo> roletaList = aplicarRoletaSegura(join, n - elite);
+            novaPop.addAll(roletaList);
+
+            popIni = novaPop; 
+
+            Individuo melhorDaGeracao = popIni.get(0);
+
+            System.out.printf("Geracao %04d | Avaliacao: %15.5f | Genes: %s%n", 
+                              g, melhorDaGeracao.getAvaliacao(), melhorDaGeracao.toString());
+        }
+
+        popIni.sort(Comparator.comparingDouble(Individuo::getAvaliacao));
+        return popIni.get(0);
+    }
+
+    private List<Individuo> aplicarRoletaSegura(List<Individuo> join, int qtdSelecionar) {
+        List<Individuo> selecionados = new ArrayList<>();
+        
+        double piorAvaliacao = join.get(join.size() - 1).getAvaliacao();
+
+        double somaAvaliacoes = 0;
+        for (Individuo ind : join) {
+            somaAvaliacoes += (piorAvaliacao - ind.getAvaliacao()) + 1.0; 
+        }
+
+        for (int i = 0; i < qtdSelecionar; i++) {
+            double valorSorteado = gerador.nextDouble() * somaAvaliacoes;
+            double somaParcial = 0;
+
+            for (Individuo ind : join) {
+                somaParcial += (piorAvaliacao - ind.getAvaliacao()) + 1.0;
+                if (somaParcial >= valorSorteado) {
+                    selecionados.add(ind);
+                    break;
+                }
+            }
+        }
+        return selecionados;
+    }
+}
